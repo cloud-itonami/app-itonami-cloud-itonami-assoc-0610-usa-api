@@ -1,0 +1,116 @@
+; Pure Kotoba S-form Companion Ontology for cloud-itonami/app-itonami-cloud-itonami-assoc-0610-usa-api
+; Conforms to kotoba/oac/v1 S-form (zero EDN reader tags, Data != Authority).
+; Primary executable OSDK SSOT: osdk/ontology.mts + osdk/runtime.mts
+
+(ontology cloud.itonami.apioilgasrulecatalog.ontology
+  (:version 1)
+  (:schema-version "kotoba/oac/v1")
+  (:status :active-companion)
+  (:as-of "2026-12-15")
+  (:authority "cloud-itonami/app-itonami-cloud-itonami-assoc-0610-usa-api")
+  (:iri-base "https://itonami.cloud/ns/api-oil-gas-rule-catalog#")
+
+  (class :api-oil-gas-rule-catalog/IndustryRuleStatement
+    (:extends [:kotoba/Resource])
+    (:implements [:api-oil-gas-rule-catalog/DomainGovernedArtifact])
+    (:primary-key :api-oil-gas-rule-catalog/entityId)
+    (:required [:api-oil-gas-rule-catalog/entityId :api-oil-gas-rule-catalog/ruleCode :api-oil-gas-rule-catalog/title :api-oil-gas-rule-catalog/effectiveDate :api-oil-gas-rule-catalog/revisionCount :api-oil-gas-rule-catalog/isMandatory])
+    (:invariant "Every IndustryRuleStatement must be governed by exactly one AssociationComplianceGovernor and must carry a valid ISIC 0610 classification li")
+    (:meaning "governor"))
+
+  (class :api-oil-gas-rule-catalog/AssociationMember
+    (:extends [:kotoba/Resource])
+    (:implements [:api-oil-gas-rule-catalog/DomainGovernedArtifact])
+    (:primary-key :api-oil-gas-rule-catalog/entityId)
+    (:required [:api-oil-gas-rule-catalog/entityId :api-oil-gas-rule-catalog/memberName :api-oil-gas-rule-catalog/membershipTier :api-oil-gas-rule-catalog/joinedDate :api-oil-gas-rule-catalog/annualDuesUsd :api-oil-gas-rule-catalog/isActive])
+    (:invariant "AssociationMember.isActive transitions only from true→false (revocation) or false→true (reinstatement); once revoked, annualDuesUsd must be")
+    (:meaning "state-machine"))
+
+  (class :api-oil-gas-rule-catalog/ComplianceFact
+    (:extends [:kotoba/Resource])
+    (:implements [:api-oil-gas-rule-catalog/DomainGovernedArtifact])
+    (:primary-key :api-oil-gas-rule-catalog/entityId)
+    (:required [:api-oil-gas-rule-catalog/entityId :api-oil-gas-rule-catalog/verificationStatus :api-oil-gas-rule-catalog/evidenceHash :api-oil-gas-rule-catalog/verifiedAt :api-oil-gas-rule-catalog/confidenceScore :api-oil-gas-rule-catalog/isAuditLedgerEntry])
+    (:invariant "A ComplianceFact with verificationStatus='verified' must have a non-null verifiedAt timestamp and a confidenceScore ≥ 0.85.")
+    (:meaning "invariant"))
+
+  (class :api-oil-gas-rule-catalog/RegulatoryTransparencyRecord
+    (:extends [:kotoba/Resource])
+    (:implements [:api-oil-gas-rule-catalog/DomainGovernedArtifact])
+    (:primary-key :api-oil-gas-rule-catalog/entityId)
+    (:required [:api-oil-gas-rule-catalog/entityId :api-oil-gas-rule-catalog/publicationChannel :api-oil-gas-rule-catalog/disclosureLevel :api-oil-gas-rule-catalog/publishedAt :api-oil-gas-rule-catalog/accessCount :api-oil-gas-rule-catalog/isRedacted])
+    (:invariant "Once AuditLedgerEntry.isImmutable is true, no subsequent AuditLedgerEntry may reference the same entityId with a different checksum.")
+    (:meaning "invariant"))
+
+  (class :api-oil-gas-rule-catalog/IsicClassification
+    (:extends [:kotoba/Resource])
+    (:implements [:api-oil-gas-rule-catalog/DomainGovernedArtifact])
+    (:primary-key :api-oil-gas-rule-catalog/entityId)
+    (:required [:api-oil-gas-rule-catalog/entityId :api-oil-gas-rule-catalog/isicCode :api-oil-gas-rule-catalog/sectorName :api-oil-gas-rule-catalog/parentCode :api-oil-gas-rule-catalog/linkedRepoCount :api-oil-gas-rule-catalog/isActive])
+    (:invariant "A RegulatoryTransparencyRecord with disclosureLevel='redacted' must have isRedacted=true and accessCount must not exceed the public-access t")
+    (:meaning "governor"))
+
+  (class :api-oil-gas-rule-catalog/AuditLedgerEntry
+    (:extends [:kotoba/Resource])
+    (:implements [:api-oil-gas-rule-catalog/DomainGovernedArtifact])
+    (:primary-key :api-oil-gas-rule-catalog/entityId)
+    (:required [:api-oil-gas-rule-catalog/entityId :api-oil-gas-rule-catalog/eventType :api-oil-gas-rule-catalog/occurredAt :api-oil-gas-rule-catalog/actorId :api-oil-gas-rule-catalog/checksum :api-oil-gas-rule-catalog/isImmutable])
+    (:invariant "Data != Authority; requires VALIDATE_ONLY before execution.")
+    (:meaning "An immutable, append-only entry in the compliance audit ledger tracking state transitions of rules, facts, and memberships."))
+
+  (relation :api-oil-gas-rule-catalog/ruleStatementCoversIsic
+    (:from :api-oil-gas-rule-catalog/IndustryRuleStatement)
+    (:to :api-oil-gas-rule-catalog/IsicClassification)
+    (:foreign-key :api-oil-gas-rule-catalog/entityId))
+
+  (relation :api-oil-gas-rule-catalog/memberSubjectToRule
+    (:from :api-oil-gas-rule-catalog/AssociationMember)
+    (:to :api-oil-gas-rule-catalog/IndustryRuleStatement)
+    (:foreign-key :api-oil-gas-rule-catalog/entityId))
+
+  (relation :api-oil-gas-rule-catalog/complianceFactAssertsRule
+    (:from :api-oil-gas-rule-catalog/ComplianceFact)
+    (:to :api-oil-gas-rule-catalog/IndustryRuleStatement)
+    (:foreign-key :api-oil-gas-rule-catalog/entityId))
+
+  (relation :api-oil-gas-rule-catalog/complianceFactBelongsToMember
+    (:from :api-oil-gas-rule-catalog/ComplianceFact)
+    (:to :api-oil-gas-rule-catalog/AssociationMember)
+    (:foreign-key :api-oil-gas-rule-catalog/entityId))
+
+  (relation :api-oil-gas-rule-catalog/auditEntryTracksCompliance
+    (:from :api-oil-gas-rule-catalog/AuditLedgerEntry)
+    (:to :api-oil-gas-rule-catalog/ComplianceFact)
+    (:foreign-key :api-oil-gas-rule-catalog/entityId))
+
+  (action :api-oil-gas-rule-catalog/publish-rule-statement
+    (:target :api-oil-gas-rule-catalog/IndustryRuleStatement)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Publishes a new industry rule statement into the API catalog under ISIC 0610, setting its effective date and mandatory flag."))
+
+  (action :api-oil-gas-rule-catalog/register-association-member
+    (:target :api-oil-gas-rule-catalog/AssociationMember)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Registers a new member entity in the American Petroleum Institute with a specified membership tier and annual dues."))
+
+  (action :api-oil-gas-rule-catalog/verify-compliance-fact
+    (:target :api-oil-gas-rule-catalog/ComplianceFact)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Verifies a compliance fact by validating its evidence hash and assigning a confidence score, transitioning status to verified."))
+
+  (action :api-oil-gas-rule-catalog/seal-audit-ledger-entry
+    (:target :api-oil-gas-rule-catalog/AuditLedgerEntry)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Seals an audit ledger entry as immutable, computing its checksum and preventing further modification."))
+
+  (action :api-oil-gas-rule-catalog/disclose-regulatory-record
+    (:target :api-oil-gas-rule-catalog/RegulatoryTransparencyRecord)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Publishes a regulatory transparency record to the designated channel at the specified disclosure level."))
+
+)
