@@ -1,5 +1,5 @@
 export type $ExpectedClientVersion = '2.96.0';
-export const $osdkMetadata = { extraUserAgent: '@itonami/api-oil-gas-rule-catalog-osdk/1' };
+export const $osdkMetadata = { extraUserAgent: '@itonami/assoc-0610-usa-api-osdk/1' };
 
 export const $ontologyRid = 'ri.ontology.main.ontology.cloud-itonami-app-itonami-cloud-itonami-assoc-06-v1';
 /**
